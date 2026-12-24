@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="only light">
+    <meta name="theme-color" content="#131212">
+    <meta name="darkreader-lock">
+    <title>Animación de velas</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body { min-height: 100%; margin: 0; overflow: hidden; }
+        :root {
+            --lightsOnBg: #333030;
+            --lightsOutBg: #131212;
+            --candleColor: #FFFFFD;
+            --candleShadow: #E67393;
+            --floorColor: #AD9598;
+            --fireColor: #FF9800;
+            --fireColor2: #FFC107;
+            --fireShadow: #E7C980;
+            --angerColor: #F44336;
+            --primaryColor: #FEF4AD;
+            --secondaryColor: rgb(0,0,0);
+            --candleInsetShadow: #FFFFFD;
+            --smokeColor: grey;
+            --floorWidth: 350px;
+            --floorHeight: 5px;
+            --candleWidth: 35px;
+            --candleHeight: 100px;
+            --stickWidth: 3px;
+            --stickHeight: 15px;
+        }
+        body {
+            background-color: var(--lightsOnBg);
+            animation: change-background 3s infinite linear;
+            transition: background-color 0.6s ease;
+        }
+        .wrapper {
+            position: absolute;
+            left: 50%;
+            top: 70%;
+            transform: scale(1.5,1.5) translate(-50%,-50%);
+        }
+        .contenedor {
+            opacity: 1;
+            transition: opacity 0.6s ease;  
+        }
+        .contenedor.oculto {
+            opacity: 0;
+            pointer-events: none;
+        }
+        /* --- Contenedor del Confeti --- */
+        #confetti-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 5; /* Entre las velas y el nombre (o pon 1 para que quede atrás) */
+            pointer-events: none; /* Permite hacer clic a través del confeti */
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+        #confetti-container.activo {
+            opacity: 1;
+        }
+        
+        /* Nombre */
+        .nombre {
+            position: absolute;
+            display: none;
+            top: 10%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 100%;
+            text-align: center;
+            z-index: 10;
+            opacity: 0;
+        }
+        .nombre.mostrar {
+            display: block;
+            animation: aparecer-nombre 1.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .nombre h1 {
+            color: #E67393;
+            font-family: sans-serif;
+            font-weight: normal;
+            font-size: 30px;
+            font-style: italic;
+            text-align: center;
+            letter-spacing: 4px;
+            text-shadow:
+                0 0 5px #E67393,
+                0 0 15px rgba(230, 115, 147, 0.6);
+            white-space: nowrap;
+            width: auto;
+            overflow: visible;
+            border: none;
+            margin: 0;
+        }
+        @keyframes aparecer-nombre {
+            0% {
+                opacity: 0;
+                transform: translate(-50%, 25px) scale(0.95);
+            }
+            100% {
+                opacity: 1;
+                transform: translate(-50%, 0) scale(1);
+            }
+        }
+
+        /* Detener por completo la animación de las velas al apagarse */
+        body.apagada {
+            animation: none !important;
+            background: var(--lightsOutBg) !important;
+        }
+        body.apagada .candle1,
+        body.apagada .candle2,
+        body.apagada .candle2__stick,
+        body.apagada .candle2__eyes-one,
+        body.apagada .candle2__eyes-two,
+        body.apagada .candle1__eyes-one,
+        body.apagada .candle1__eyes-two,
+        body.apagada .candle1__mouth,
+        body.apagada .light__wave,
+        body.apagada .candle2__fire,
+        body.apagada .candle__smoke-one,
+        body.apagada .candle__smoke-two {
+            animation: none !important;
+        }
+        body.apagada .candle2__fire,
+        body.apagada .light__wave {
+            opacity: 0;
+            width: 0;
+            height: 0;
+            transition: opacity 0.3s ease;
+        }
+        body.apagada .candle2 {
+            left: 20%;
+            transform: translate(60%, -15%) scale(1, 1);
+            background: #fff;
+            border-color: var(--candleShadow);
+            box-shadow: -2px 0px 0px var(--candleInsetShadow) inset;
+        }
+        body.apagada .candle1 {
+            transform: translate(60%, -25%) scale(1, 1);
+        }
+        body.apagada .candle__smoke-one,
+        body.apagada .candle__smoke-two {
+            animation: humo-apagado 1.1s ease-out forwards !important;
+        }
+        @keyframes humo-apagado {
+            0% {
+                opacity: 0.85;
+                transform: translate(-50%, -50%) scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: translate(-50%, -150%) scale(1.8);
+            }
+        }
+
+        .audio {
+            display: none;
+            width: 0%;
+            max-width: 0;
+            margin: 0 auto;
+        }
+        .floor {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: var(--floorWidth);
+            height: var(--floorHeight);
+            background: var(--candleShadow);
+            transform: translate(-50%,-50%);
+            box-shadow: 0px 2px 5px #111;
+            z-index: 2;
+        }
+        .candles {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 250px;
+            height: 150px;
+            transform: translate(-50%,-100%);
+            z-index: 1;
+        }
+        .candle1 {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: var(--candleWidth);
+            height: var(--candleHeight);
+            background: #fff;
+            border: 3px solid var(--candleShadow);
+            border-bottom: 0px;
+            border-radius: 3px;
+            transform-origin: center right;
+            transform: translate(60%,-25%);
+            box-shadow: -2px 0px 0px var(--candleInsetShadow) inset;
+            animation: expand-body 3s infinite linear;
+        }
+        .candle1__stick, .candle2__stick {
+            position: absolute;
+            left: 50%;
+            top: 0%;
+            width: var(--stickWidth);
+            height: var(--stickHeight);
+            background: var(--candleShadow);
+            border-radius: 8px;
+            transform: translate(-50%,-100%);
+        }
+        .candle2__stick {
+            height: calc(var(--stickHeight) * 0.8);
+            transform-origin: bottom center;
+            animation: stick-animation 3s infinite linear;
+        }
+        .candle1__eyes, .candle2__eyes {
+            position: absolute;
+            left: 50%;
+            top: 0%;
+            width: var(--candleWidth);
+            height: 30px;
+            transform: translate(-50%,0%);
+        }
+        .candle1__eyes-one {
+            position: absolute;
+            left: 30%;
+            top: 20%;
+            width: 5px;
+            height: 5px;
+            border-radius: 100%;
+            background: var(--candleShadow);
+            transform: translate(-70%,0%);
+            animation: blink-eyes 3s infinite linear;
+        }
+        .candle1__eyes-two {
+            position: absolute;
+            left: 70%;
+            top: 20%;
+            width: 5px;
+            height: 5px;
+            border-radius: 100%;
+            background: var(--candleShadow);
+            transform: translate(-70%,0%);
+            animation: blink-eyes 3s infinite linear;
+        }
+        .candle1__mouth {
+            position: absolute;
+            left: 40%;
+            top: 20%;
+            width: 0px;
+            height: 0px;
+            border-radius: 20px;
+            background: var(--candleShadow);
+            transform: translate(-50%,-50%);
+            animation: uff 3s infinite linear;
+        }
+        .candle__smoke-one {
+            position: absolute;
+            left: 30%;
+            top: 50%;
+            width: 30px;
+            height: 3px;
+            background: var(--smokeColor);
+            transform: translate(-50%,-50%);
+            animation: move-left 3s infinite linear;
+        }
+        .candle__smoke-two {
+            position: absolute;
+            left: 30%;
+            top: 40%;
+            width: 10px;
+            height: 10px;
+            border-radius: 10px;
+            background: var(--smokeColor);
+            transform: translate(-50%,-50%);
+            animation: move-top 3s infinite linear;
+        }
+        .candle2 {
+            position: absolute;
+            left: 20%;
+            top: 65%;
+            width: calc(var(--candleWidth) * 1.2);
+            height: calc(var(--candleHeight) * 0.6);
+            background: #fff;
+            border: 3px solid var(--candleShadow);
+            border-bottom: 0px;
+            border-radius: 3px;
+            transform: translate(60%,-15%);
+            transform-origin: center right;
+            box-shadow: -2px 0px 0px var(--candleInsetShadow) inset;
+            animation: shake-left 3s infinite linear;
+        }
+        .candle2__eyes-one {
+            position: absolute;
+            left: 30%;
+            top: 50%;
+            width: 5px;
+            height: 5px;
+            display: inline-block;
+            border: 0px solid var(--candleShadow);
+            border-radius: 100%;
+            float: left;
+            background: var(--candleShadow);
+            transform: translate(-80%,0%);
+            animation: changeto-lower 3s infinite linear;
+        }
+        .candle2__eyes-two {
+            position: absolute;
+            left: 70%;
+            top: 50%;
+            width: 5px;
+            height: 5px;
+            display: inline-block;
+            border: 0px solid var(--candleShadow);
+            border-radius: 100%;
+            float: left;
+            background: var(--candleShadow);
+            transform: translate(-80%,0%);
+            animation: changeto-greater 3s infinite linear;
+        }
+        .light__wave {
+            position: absolute;
+            top: 35%;
+            left: 35%;
+            width: 75px;
+            height: 75px;
+            border-radius: 100%;
+            z-index: 0;
+            transform: translate(-25%,-50%) scale(2.5,2.5);
+            border: 2px solid rgba(255,255,255,0.2);
+            animation: expand-light 3s infinite linear;
+        }
+        .candle2__fire {
+            position: absolute;
+            top: 50%;
+            left: 40%;
+            display: block;
+            width: 16px;
+            height: 20px;
+            background-color: red;
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+            background: var(--fireColor);
+            transform: translate(-50%,-50%);
+            animation: dance-fire 3s infinite linear;
+        }
+        .carta {
+            display: none;
+            position: fixed;
+            inset: 0;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding-top: 8vh;
+            gap: 1.1em;
+            width: 100vw;
+            height: 100vh;
+            margin: 0;
+            background: transparent;
+            font-family: sans-serif;
+            font-style: italic;
+            color: #fff;
+            overflow: hidden;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 8;
+            transition: opacity 0.5s ease;
+           
+        }
+        .carta.mostrar {
+            display: flex;
+            opacity: 1;
+            animation: mensaje-pulso 1.5s ease-in-out infinite;
+        }
+        .split-text-container {
+            display: flex;
+            font-size: 40px;
+            color: #E67393;
+            overflow: hidden;
+            text-shadow:
+                0 0 5px #E67393,
+                0 0 15px rgba(230, 115, 147, 0.6);
+            transition: opacity 0.45s ease;
+            justify-content: center;     /* Centra las dos mitades dentro del renglón */
+            text-align: center;
+        }
+
+        #segundo {
+            display: none;
+            opacity: 0;
+        }
+
+        #segundo.mostrar {
+            display: flex;
+            opacity: 1;
+        }
+
+        .text-part {
+            display: inline-block;
+            position: relative;
+            animation-duration: 2s;
+            animation-timing-function: ease-out;
+            animation-fill-mode: forwards;
+        }
+
+        .text-part.left {
+            transform: translateX(-200%);
+            animation-name: slide-in-left;
+        }
+
+        .text-part.right {
+            transform: translateX(200%);
+            animation-name: slide-in-right;
+        }
+        #primero .text-part.right {
+            margin-left: 0.35em; 
+        }
+        #segundo:not(.animar) .text-part {
+            animation: none;
+        }
+        /* --- Sorpresa: mesa, pastel y regalo --- */
+        .sorpresa {
+            display: none;
+            opacity: 0;
+            position: fixed;
+            inset: 0;
+            justify-content: center;
+            align-items: flex-end;
+            padding-bottom: 12vh;
+            z-index: 9;
+            pointer-events: none;
+            transition: opacity 0.5s ease;
+        }
+        .sorpresa.mostrar {
+            display: flex;
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .elementos-mesa {
+            display: flex;
+            flex-direction: row-reverse;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 50px;
+            z-index: 2;
+        }
+        .caja-wrapper { margin: 0; }
+        .caja {
+            position: relative;
+            width: 150px;
+            height: 120px;
+        }
+        .cinta-de-regalo, .regalos, .regalo, .regalo-sombra {
+            position: absolute;
+        }
+        .cinta-de-regalo {
+            bottom: 100px;
+            left: calc(50% - 17px);
+            width: 34px;
+            height: 23px;
+            animation: cinta 1.5s ease-in-out infinite;
+        }
+        .cinta-de-regalo-izquierda,
+        .cinta-de-regalo-derecha {
+            position: absolute;
+            box-shadow: 0 0 0 8px #fe3f3f inset;
+            top: 3.4px;
+            width: 45px;
+            height: 57px;
+            background-color: #d22d2d;
+        }
+        .cinta-de-regalo-izquierda {
+            border-radius: 17px 0 34px 11px / 17px 0 34px 40px;
+            right: calc(100% - 12px);
+            transform: rotate(35deg);
+            transform-origin: 100% 15%;
+        }
+        .cinta-de-regalo-izquierda::before {
+            background-color: #fe3f3f;
+            border-radius: inherit;
+            content: "";
+            position: absolute;
+            inset: 0;
+            clip-path: polygon(0 42%, 100% 12%, 100% 100%, 0 100%);
+        }
+        .cinta-de-regalo-derecha {
+            border-radius: 0 17px 11px 34px / 0 17px 40px 34px;
+            left: calc(100% - 12px);
+            transform: rotate(-35deg);
+            transform-origin: 0% 15%;
+        }
+        .cinta-de-regalo-derecha::before {
+            background-color: #fe3f3f;
+            border-radius: inherit;
+            content: "";
+            position: absolute;
+            inset: 0;
+            clip-path: polygon(0 12%, 100% 42%, 100% 100%, 0 100%);
+        }
+        .regalos {
+            animation: base 1.5s ease-in-out infinite;
+            background: linear-gradient(#fe3f3f, #fe3f3f) 50% 50% / 32px 100% no-repeat, #e9e3e3;
+            border-radius: 16px;
+            bottom: 0;
+            left: calc(50% - 60.2px);
+            width: 120.4px;
+            height: 80px;
+            overflow: hidden;
+            cursor: pointer;
+        }
+        .regalo {
+            animation: techo 1.5s ease-in-out infinite;
+            background: linear-gradient(#fe3f3f, #fe3f3f) 50% 50% / 32px 101% no-repeat, #efffee;
+            bottom: 77px;
+            left: calc(50% - 66.5px);
+            width: 133px;
+            height: 34px;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+        .regalo-sombra {
+            animation: sombra 1.5s ease-in-out infinite;
+            background-color: #00000010;
+            bottom: 77px;
+            left: calc(50% - 76.5px);
+            width: 133px;
+            height: 34px;
+            border-radius: 10px;
+        }
+        .icono-estrella {
+            position: absolute;
+            background-color: #fcff50;
+            clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+        }
+        .estrella1 { animation: estrella1 1.5s ease-in-out infinite; animation-delay: 0.75s; bottom: 20px; left: 120px; width: 28px; height: 28px; }
+        .estrella2 { animation: estrella2 1.5s ease-in-out infinite; animation-delay: 0.1875s; top: 10px; left: 100px; width: 28px; height: 28px; }
+        .estrella3 { animation: estrella1 1.5s ease-in-out infinite; animation-delay: 0.375s; top: 60px; left: 50px; width: 20px; height: 20px; }
+        .estrella4 { animation: estrella2 1.5s ease-in-out infinite; bottom: 5px; left: 20px; width: 28px; height: 28px; }
+        .estrella5 { animation: estrella2 1.5s ease-in-out infinite; animation-delay: 0.5625s; top: 20px; left: 20px; width: 20px; height: 20px; }
+
+        .pastel-cumple {
+            position: relative;
+            width: 275px;
+            height: 180px;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end;
+        }
+        .pastel {
+            position: absolute;
+            overflow: hidden;
+            width: 274px;
+            height: 140px;
+            background-color: #FDE8C8;
+            bottom: 0;
+            left: 0;
+            border-radius: 30px 30px 0 0;
+        }
+        .pastel:before {
+            content: "";
+            position: absolute;
+            background-color: #6D3B07;
+            width: 275px;
+            height: 15px;
+            top: 75px;
+            box-shadow: 0 30px #6D3B07;
+        }
+        .pastel:after {
+            content: "";
+            position: absolute;
+            background-color: #6D3B07;
+            width: 275px;
+            height: 40px;
+        }
+        .chocolate {
+            position: absolute;
+            background-color: #6D3B07;
+            width: 25px;
+            height: 45px;
+            top: 25px;
+            left: 0;
+            z-index: 1;
+            border-radius: 50px;
+            box-shadow: 25px 2px #FDE8C8, 50px -10px #6D3B07,
+            75px -5px #FDE8C8, 100px 3px #6D3B07,
+            125px 0px #FDE8C8, 150px -5px #6D3B07,
+            175px 3px #FDE8C8, 200px -5px #6D3B07,
+            225px -10px #FDE8C8, 250px 4px #6D3B07;
+        }
+        .vela {
+            position: absolute;
+            width: 15px;
+            height: 70px;
+            background-color: white;
+            bottom: 140px;
+            left: calc(50% - 7.5px);
+            box-shadow: inset 0 -10px #FF6F61;
+        }
+        .vela:before {
+            content: "";
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            background-color: #FF6F61;
+            top: 10px;
+            box-shadow: 0 25px #FF6F61;
+        }
+        .vela:after {
+            content: "";
+            position: absolute;
+            width: 2px;
+            height: 15px;
+            background-color: black;
+            top: -15px;
+            left: 6px;
+        }
+        .llama {
+            position: absolute;
+            bottom: 210px;
+            left: calc(50% - 10px);
+            width: 20px;
+            height: 30px;
+            background: radial-gradient(ellipse at bottom, rgba(255, 255, 180, 1) 0%, rgba(255, 200, 0, 0.9) 50%, rgba(255, 120, 0, 0.6) 80%, transparent 100%);
+            border-radius: 50%;
+            filter: blur(0.5px);
+            animation: flama 0.15s infinite alternate ease-in-out;
+            opacity: 0.95;
+            z-index: 12;
+        }
+
+        .sorpresa:not(.animar-entrada) .pastel-cumple,
+        .sorpresa:not(.animar-entrada) .caja-wrapper {
+            opacity: 0;
+        }
+        .sorpresa.animar-entrada .pastel-cumple {
+            animation: caer-pastel 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+        .sorpresa.animar-entrada .caja-wrapper {
+            animation: caer-pastel 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.2s forwards;
+        }
+
+        @keyframes caer-pastel {
+            0% { opacity: 0; transform: translateY(-220px) scale(0.92); }
+            70% { opacity: 1; transform: translateY(10px) scale(1.02); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes flama {
+            from { transform: scale(1, 1) translateY(0); }
+            50% { transform: scale(1.1, 1.2) translateY(-2px); }
+            to { transform: scale(0.9, 1.05) translateY(1px); }
+        }
+        @keyframes cinta {
+            from, 50% { transform: translateY(0) rotate(0); }
+            62.5% { transform: translateY(75%) rotate(0); }
+            68.75% { transform: translateY(-37.5%) rotate(15deg); }
+            75% { transform: translateY(-150%) rotate(5deg); }
+            87.5% { transform: translateY(65%) rotate(-3deg); }
+            to { transform: translateY(0) rotate(0); }
+        }
+        @keyframes base {
+            from, 50% { transform: translateY(0) scale(1, 1); }
+            62.5% { transform: translateY(4%) scale(1.12, 0.89); }
+            75% { transform: translateY(-11%) scale(0.92, 1.1); }
+            87.5% { transform: translateY(0%) scale(1.05, 0.9); }
+            to { transform: translateY(0) scale(1, 1); }
+        }
+        @keyframes techo {
+            from, 50% { transform: translateY(0) scale(1, 1) rotate(0); }
+            62.5% { transform: translateY(45%) scale(1.14, 0.95) rotate(0); }
+            68.75% { transform: translateY(-22.5%) scale(1.05, 1.03) rotate(15deg); }
+            75% { transform: translateY(-90%) scale(0.96, 1.1) rotate(5deg); }
+            87.5% { transform: translateY(30%) scale(1.12, 0.93) rotate(-3deg); }
+            to { transform: translateY(0) scale(1, 1) rotate(0); }
+        }
+        @keyframes sombra {
+            from, 50% { transform: translateY(0) scale(1, 1) rotate(0); }
+            62.5% { transform: translateY(10%) scale(1.14, 0.95) rotate(0); }
+            68.75% { transform: translateY(-10%) scale(1.05, 1.03) rotate(15deg); }
+            75% { transform: translateY(-30%) scale(0.96, 1.1) rotate(5deg); }
+            87.5% { transform: translateY(10%) scale(1.12, 0.93) rotate(-3deg); }
+            to { transform: translateY(0) scale(1, 1) rotate(0); }
+        }
+        @keyframes estrella1 {
+            from { transform: scale(0) rotate(0); }
+            25% { transform: scale(1) rotate(0.25turn); }
+            50%, to { transform: scale(0) rotate(0.5turn); }
+        }
+        @keyframes estrella2 {
+            from { transform: scale(0) rotate(0); }
+            25% { transform: scale(1) rotate(-0.25turn); }
+            50%, to { transform: scale(0) rotate(-0.5turn); }
+        }
+
+        /*Animaciones de vela*/
+        @keyframes slide-in-left {
+            0% {transform: translateX(-200%);}
+            100% {transform: translateX(0);}
+        }
+
+        @keyframes slide-in-right {
+            0% {transform: translateX(200%);}
+            100% {transform: translateX(0);}
+        }
+        /* Animaciones de la vela*/
+        @keyframes blink-eyes {
+            0%,35% { opacity:1; transform:translate(-70%,0%); }
+            36%,39% { opacity:0; transform:translate(-70%,0%); }
+            40% { opacity:1; transform:translate(-70%,0%); }
+            50%,65% { transform:translate(-140%,0%); }
+            66% { transform:translate(-70%,0%); }
+        }
+        @keyframes expand-body {
+            0%,40% { transform:scale(1,1) translate(60%,-25%); }
+            45%,55% { transform:scale(1.1,1.1) translate(60%,-28%); }
+            60% { transform:scale(0.89,0.89) translate(60%,-25%); }
+            65% { transform:scale(1,1) translate(60%,-25%); }
+            70% { transform:scale(0.95,0.95) translate(60%,-25%); }
+            75% { transform:scale(1,1) translate(60%,-25%); }
+        }
+        @keyframes uff {
+            0%,40% { width:0px; height:0px; }
+            50%,54% { width:15px; height:15px; left:30%; }
+            59% { width:5px; height:5px; left:20%; }
+            62% { width:2px; height:2px; left:20%; }
+            67% { width:0px; height:0px; left:30%; }
+        }
+        @keyframes change-background {
+            0%,59%,98%,100% { background:var(--lightsOnBg); }
+            61%,97% { background:var(--lightsOutBg); }
+        }
+        @keyframes move-left {
+            0%,59%,100% { width:0px; left:40%; }
+            60% { width:30px; left:30%; }
+            68% { width:0px; left:20%; }
+        }
+        @keyframes move-top {
+            0%,64%,100% { width:0px; height:0px; top:0%; }
+            65% { width:10px; height:10px; top:40%; left:40%; }
+            80% { width:0px; height:0px; top:20%; }
+        }
+        @keyframes shake-left {
+            0%,40% { left:20%; transform:translate(60%,-15%); }
+            50%,54% { left:20%; transform:translate(60%,-15%); }
+            59% { left:20%; transform:translate(60%,-15%); }
+            62% { left:18%; transform:translate(60%,-15%); }
+            65% { left:21%; transform:translate(60%,-15%); }
+            67% { left:20%; transform:translate(60%,-15%); }
+            75% { left:20%; transform:scale(1.15,0.85) translate(60%,-15%); background:#fff; border-color:var(--candleShadow); }
+            91% { left:20%; transform:scale(1.18,0.82) translate(60%,-10%); background:var(--angerColor); border-color:var(--angerColor); box-shadow: -2px 0px 0px var(--angerColor) inset; }
+            92% { left:20%; transform:scale(0.85,1.15) translate(60%,-15%); }
+            95% { left:20%; transform:scale(1.05,0.95) translate(60%,-15%); }
+            97% { left:20%; transform:scale(1.0,1.0) translate(60%,-15%); }
+        }
+        @keyframes stick-animation {
+            0%,40% { left:50%; top:0%; transform:translate(-50%,-100%); }
+            50%,54% { left:50%; top:0%; transform:translate(-50%,-100%); }
+            59% { left:50%; top:0%; transform:translate(-50%,-100%); }
+            62% { left:50%; top:0%; transform:rotateZ(-15deg) translate(-50%,-100%); }
+            65% { left:50%; top:0%; transform:rotateZ(15deg) translate(-50%,-100%); }
+            70% { left:50%; top:0%; transform:rotateZ(-5deg) translate(-50%,-100%); }
+            72% { left:50%; top:0%; transform:rotateZ(5deg) translate(-50%,-100%); }
+            74%,84% { left:50%; top:0%; transform:rotateZ(0deg) translate(-50%,-100%); }
+            85% { transform:rotateZ(180deg) translate(0%,120%); }
+            92% { left:50%; top:0%; transform:translate(-50%,-100%); }
+        }
+        @keyframes expand-light {
+            10%,29%,59%,89% { transform:translate(-25%,-50%) scale(0,0); border:2px solid rgba(255,255,255,0); }
+            90%,20%,50% { transform:translate(-25%,-50%) scale(1,1); }
+            95%,96%,26%,27%,56%,57% { transform:translate(-25%,-50%) scale(2.0,2.0); border:2px solid rgba(255,255,255,0.5); }
+            0%,28%,58%,100% { transform:translate(-25%,-50%) scale(2.5,2.5); border:2px solid rgba(255,255,255,0.2); }
+        }
+        @keyframes dance-fire {
+            59%,89% { left:40%; width:0px; height:0px; }
+            90%,0%,7%,15%,23%,31%,39%,47%,55% { left:40.8%; width:16px; height:20px; background:var(--fireColor2); }
+            94%,3%,11%,19%,27%,35%,43%,51%,58% { left:41.2%; width:16px; height:20px; background:var(--fireColor); }
+        }
+        @keyframes changeto-lower {
+            0%,70%,90% { padding:0px; display:inline-block; border-radius:100%; background:var(--candleShadow); border-width:0 0 0 0; border:0px solid var(--candleShadow); transform:translate(-90%,0%); }
+            71%,89% { background:none; border: solid var(--candleShadow); border-radius:0px; border-width: 0 2px 2px 0; display:inline-block; padding: 1px; float:left; transform-origin:bottom left; transform: rotate(-45deg) translate(-50%,-65%); -webkit-transform: rotate(-45deg) translate(-50%,-65%); }
+        }
+        @keyframes changeto-greater {
+            0%,70%,90% { top:50%; padding:0px; display:inline-block; border-radius:100%; background:var(--candleShadow); border-width:0 0 0 0; border:0px solid var(--candleShadow); transform:translate(-80%,0%); }
+            71%,89% { top:30%; background:none; border: solid var(--candleShadow); border-radius:0px; border-width: 0 2px 2px 0; display:inline-block; padding: 1px; float:left; transform-origin:bottom left; transform: rotate(135deg) translate(-80%,20%); -webkit-transform: rotate(135deg) translate(-80%,20%); }
+        }
+        @keyframes aparecer {
+            from { opacity: 0; transform: scale(0.8);
+            }
+            to { opacity: 1; transform: scale(1);
+            }
+        }
+        /*Base del soporte*/
+        .sorpresa {
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding-bottom: 0;
+        }
+
+        .soporte {
+            position: relative;
+            width: min(600px, calc(100vw - 40px));
+            height: 60px;
+            border-radius: 100px;
+            background-color: #262727;
+            margin-top: 0;
+            z-index: 1;
+        }
+
+       
+        /* Carta */
+        .modal-carta {
+            position: fixed;
+            inset: 0;
+            background-color: rgba(0, 0, 0, 0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s ease;
+       }
+       .modal-carta.activo {
+            opacity: 1;
+            pointer-events: auto;
+        }
+       .contenido-carta {
+            background: #df93a9;
+            padding: 32px;
+            width: 400px;
+            max-width: 90%;
+            border-radius: 12px;
+            border: 3px solid #ee547f;
+            box-shadow:
+                0 0 5px #ee547f,
+                0 0 15px rgba(230, 115, 147, 0.6);
+            font-family: 'Georgia', serif;
+            animation: aparecer 0.8s ease;
+        }
+
+        .contenido-carta h2 {
+            font-family: cursive;
+            font-size: 28px;
+            color: white;
+            margin-bottom: 16px;
+            text-align: center;
+        }
+
+        .contenido-carta p {
+            font-size: 17px;
+            line-height: 1.5;
+            text-align: justify;
+            color: #fff;
+        }
+        .mensaje-regalo {
+            position: absolute;
+            bottom: 25px;             
+            left: 40%;                
+            transform: translateX(-40%); 
+            width: max-content;       
+            z-index: 2;
+            color: #E67393;
+            font-family: sans-serif;
+            font-size: 20px;
+            font-style: italic;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-align: center;
+
+            text-shadow:
+                0 0 5px #E67393,
+                0 0 15px rgba(230, 115, 147, 0.6);
+
+            animation: mensaje-pulso 1.5s ease-in-out infinite;
+        }
+
+
+@keyframes mensaje-pulso {
+    0%, 100% {
+        opacity: 0.7;
+        transform: scale(1);
+    }
+
+    50% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+}
+/* ===== Responsivo ===== */
+:root { color-scheme: only light; }
+
+.carta, .sorpresa, #confetti-container { width: 100%; height: 100dvh; }
+.nombre h1 { font-size: clamp(22px, 8vw, 30px); }
+
+#primero, #segundo { flex-wrap: wrap; width: 100%; padding: 0 12px; }
+.split-text-container { font-size: clamp(26px, 8vw, 40px); }
+
+/* Centra el mensaje aunque la animación use transform */
+.mensaje-regalo {
+    left: 0;
+    right: 0;
+    margin-inline: auto;
+    max-width: 100%;
+    font-size: clamp(15px, 4.5vw, 20px);
+}
+
+.contenido-carta { max-height: 85dvh; overflow-y: auto; }
+
+@media (max-width: 600px) {
+    .wrapper { transform: scale(1) translate(-50%, -50%); }
+    .elementos-mesa { zoom: 0.68; }
+    .contenido-carta { padding: 20px; }
+    .contenido-carta p { font-size: 16px; text-align: left; }
+}
+
+@media (max-width: 370px) {
+    .wrapper { transform: scale(0.88) translate(-50%, -50%); }
+    .elementos-mesa { zoom: 0.6; gap: 30px; }
+}
+
+/* Celular en horizontal */
+@media (max-height: 500px) {
+    .wrapper { transform: scale(0.9) translate(-50%, -50%); }
+    .elementos-mesa { zoom: 0.55; }
+    .carta { padding-top: 2vh; gap: 0.3em; }
+    .split-text-container { font-size: 24px; }
+}
+        
+    </style>
+</head>
+<body>
+    <div class="contenedor">
+    <div class="nombre">
+        <h1>..Wendy..</h1>
+    </div>
+    <!-- Velas -->
+    <div class="wrapper">
+        <div class="candles">
+            <div class="light__wave"></div>
+            <div class="candle1">
+                <div class="candle1__body">
+                    <div class="candle1__eyes">
+                        <span class="candle1__eyes-one"></span>
+                        <span class="candle1__eyes-two"></span>
+                    </div>
+                    <div class="candle1__mouth"></div>
+                </div>
+                <div class="candle1__stick"></div>
+            </div>
+            <div class="candle2">
+                <div class="candle2__body">
+                    <div class="candle2__eyes">
+                        <div class="candle2__eyes-one"></div>
+                        <div class="candle2__eyes-two"></div>
+                    </div>
+                </div>
+                <div class="candle2__stick"></div>
+            </div>
+            <div class="candle2__fire"></div>
+            <div class="sparkles-one"></div>
+            <div class="sparkles-two"></div>
+            <div class="candle__smoke-one"></div>
+            <div class="candle__smoke-two"></div>
+        </div>
+        <div class="floor"></div>
+
+    </div>
+    </div>
+    <!--Musica de fondo-->
+    <div id="audioContainer" class="audio">
+            <div id="iframeS"></div>
+    </div>
+    <!--Activacion del confeti-->
+    <div id="confetti-container"></div>
+
+    <div class="carta" id="carta">
+        <div class="split-text-container" id="primero">
+            <span class="text-part left">!..🥳 Feliiz </span>
+            <span class="text-part right"> Cumpleaños 🥳.. !</span>
+        </div>
+        <div class="split-text-container" id="segundo">
+            <span class="text-part left">Roj</span>
+            <span class="text-part right">ita</span>
+        </div>
+    </div>
+
+        <div class="sorpresa" id="sorpresa">
+        <div class="elementos-mesa">
+            <div class="caja-wrapper">
+                <div class="caja">
+                    <div class="cinta-de-regalo">
+                        <div class="cinta-de-regalo-izquierda"></div>
+                        <div class="cinta-de-regalo-derecha"></div>
+                        <div class="cinta-de-regalo-centro"></div>
+                    </div>
+                    <div class="regalos">
+                        <div class="regalo-sombra"></div>
+                    </div>
+                    <div class="regalo"></div>
+                    <div class="icono-estrella estrella1"></div>
+                    <div class="icono-estrella estrella2"></div>
+                    <div class="icono-estrella estrella3"></div>
+                    <div class="icono-estrella estrella4"></div>
+                    <div class="icono-estrella estrella5"></div>
+                </div>
+            </div>
+            <div class="pastel-cumple">
+                <div class="pastel">
+                    <div class="chocolate"></div>
+                </div>
+                <div class="vela"></div>
+                <div class="llama"></div>
+            </div>
+        </div>
+        <div class="soporte"></div>
+        <div class="mensaje-regalo">
+            ✨ Presiona el regalo ✨
+        </div>
+</div>
+    </div>
+    <!--Modal de la carta de regalo-->
+
+   <div class="modal-carta" id="modalCarta">
+    <div class="contenido-carta">
+        <h2>Rojita ❤️</h2>
+        <p>
+            En este día tan especial quiero desearte un muy feliz cumpleaños.
+            Espero de todo corazón que te la pases al millon en tu día y que nunca te falten motivos para sonreír.
+            Sabes lo mucho que te quiero y te adoro. ❤️
+            Eres muy especial para mí y deseo que siempre
+            seas muy feliz. ❤️
+        </p>
+    </div>
+</div>
+</div>
+
+    <!-- Importmap para Three.js -->
+    <script async src="https://ga.jspm.io/npm:es-module-shims@1.6.3/dist/es-module-shims.js" crossorigin="anonymous"></script>
+    <script type="importmap">
+      {
+        "imports": {      
+          "three": "https://unpkg.com/three@0.159.0/build/three.module.js",
+          "three/addons/": "https://unpkg.com/three@0.159.0/examples/jsm/"
+        }
+      }
+    </script>
+    <!--Biblioteca de spotify--> 
+    <script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+
+    <!-- Lógica del Confeti (Three.js) -->
+    <script type="module">
+        import * as THREE from "three";
+        let confetiIniciado = false;
+        window.iniciarConfeti = function() {
+            if (confetiIniciado) return;
+            confetiIniciado = true;
+
+            const container = document.getElementById('confetti-container');
+            container.classList.add('activo');
+
+            const worldRadius = 5;
+            const confettiSize = 0.07;
+            const confettiNum = 2500;
+            const rotateRange_x = Math.PI / 30;
+            const rotateRange_y = Math.PI / 50;
+            const speed_y = 0.01;
+            const speed_x = 0.003;
+            const speed_z = 0.005;
+
+            const camera = new THREE.PerspectiveCamera(
+                35,
+                window.innerWidth / window.innerHeight,
+                1,
+                worldRadius * 3
+            );
+            camera.position.z = worldRadius * Math.sqrt(2);
+
+            const scene = new THREE.Scene();
+
+            function getRandomColor() {
+                const colors = [
+                    "hsl(0, 100%, 50%)", "hsl(30, 100%, 50%)", "hsl(60, 100%, 50%)",
+                    "hsl(120, 100%, 50%)", "hsl(180, 100%, 50%)", "hsl(210, 100%, 50%)",
+                    "hsl(270, 100%, 50%)", "hsl(300, 100%, 50%)", "hsl(330, 100%, 60%)"
+                ];
+                return colors[Math.floor(Math.random() * colors.length)];
+            }
+
+            const confettiGeometry = new THREE.PlaneGeometry(confettiSize / 2, confettiSize);
+            const confettiMaterial = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                side: THREE.DoubleSide
+            });
+            const confettiMesh = new THREE.InstancedMesh(confettiGeometry, confettiMaterial, confettiNum);
+
+            const dummy = new THREE.Object3D();
+            const matrix = new THREE.Matrix4();
+            const color = new THREE.Color();
+
+            for (let i = 0; i < confettiNum; i++) {
+                matrix.makeRotationFromEuler(
+                    new THREE.Euler(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI)
+                );
+                matrix.setPosition(
+                    THREE.MathUtils.randFloat(-worldRadius, worldRadius),
+                    THREE.MathUtils.randFloat(-worldRadius, worldRadius),
+                    THREE.MathUtils.randFloat(-worldRadius, worldRadius)
+                );
+                confettiMesh.setMatrixAt(i, matrix);
+                confettiMesh.setColorAt(i, color.set(getRandomColor()));
+            }
+            scene.add(confettiMesh);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            window.addEventListener("resize", () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            function animate() {
+                requestAnimationFrame(animate);
+
+                for (let i = 0; i < confettiNum; i++) {
+                    confettiMesh.getMatrixAt(i, matrix);
+                    matrix.decompose(dummy.position, dummy.quaternion, dummy.scale);
+
+                    dummy.position.y -= speed_y * ((i % 4) + 1);
+
+                    if (dummy.position.y < -worldRadius) {
+                        dummy.position.y = worldRadius;
+                        dummy.position.x = THREE.MathUtils.randFloat(-worldRadius, worldRadius);
+                        dummy.position.z = THREE.MathUtils.randFloat(-worldRadius, worldRadius);
+                    } else {
+                        if (i % 4 === 1) { dummy.position.x += speed_x; dummy.position.z += speed_z; }
+                        else if (i % 4 === 2) { dummy.position.x += speed_x; dummy.position.z -= speed_z; }
+                        else if (i % 4 === 3) { dummy.position.x -= speed_x; dummy.position.z += speed_z; }
+                        else { dummy.position.x -= speed_x; dummy.position.z -= speed_z; }
+                    }
+
+                    dummy.rotation.x += THREE.MathUtils.randFloat(0, rotateRange_x);
+                    dummy.rotation.z += THREE.MathUtils.randFloat(0, rotateRange_y);
+
+                    dummy.updateMatrix();
+                    confettiMesh.setMatrixAt(i, dummy.matrix);
+                }
+                confettiMesh.instanceMatrix.needsUpdate = true;
+                renderer.render(scene, camera);
+            }
+            animate();
+        };
+    </script>
+
+    <script>
+        const contenedor = document.querySelector('.contenedor');
+        const tiempoEncendida = 3000; // 3 segundos
+        const carta = document.getElementById('carta');
+        const primero = document.getElementById("primero");
+        const segundo = document.getElementById("segundo");
+        const sorpresa = document.getElementById("sorpresa");
+        const parteDerechaPrimero = primero.querySelector(".text-part.right");
+        const parteDerechaSegundo = segundo.querySelector(".text-part.right");
+        const caja = document.querySelector(".caja");
+        const modalCarta = document.getElementById("modalCarta");
+        let yaApagada = false;
+        let cartaIniciada = false;
+        let controllerSpotify = null;
+        let musicaIniciada = false;
+       
+        modalCarta.addEventListener("click", (evento) => {
+            if (evento.target === modalCarta) {
+                modalCarta.classList.remove("activo");
+            }
+        });
+        //Funcion de reproducion de audio
+        window.onSpotifyIframeApiReady = (IFrameAPI) => {
+            const element = document.getElementById('iframeS')
+            const options = {
+                width: '100%',
+                height: '152',
+                uri: 'spotify:track:2CpfZ5y47gaY5iGFGdIi6a'
+            }
+            const callback = (controller) =>{
+                const audio = document.getElementById('audioContainer')
+                // Abrir el modal al presionar el regalo
+                caja.addEventListener("click", () => {
+                    modalCarta.classList.add("activo");
+                    audio.style.display = 'block'
+                    controller.play()
+              });
+            }
+            IFrameAPI.createController(element, options, callback)
+        }
+
+       
+        function mostrarSorpresa() {
+            if (!sorpresa) return;
+            sorpresa.classList.add("mostrar");
+            void sorpresa.offsetWidth;
+            sorpresa.classList.add("animar-entrada");
+        }
+
+          function mostrarCarta() {
+            if (cartaIniciada || !carta) return;
+            cartaIniciada = true;
+            carta.classList.add('mostrar');
+            primero.querySelectorAll('.text-part').forEach((el) => {
+                el.style.animation = 'none';
+                void el.offsetWidth;
+                el.style.animation = '';
+            });
+            parteDerechaPrimero.addEventListener('animationend', () => {
+                setTimeout(() => {
+                    segundo.classList.add('mostrar');
+                    void segundo.offsetWidth;
+                    segundo.classList.add('animar');
+
+                    parteDerechaSegundo.addEventListener('animationend', () => {
+                        setTimeout(mostrarSorpresa, 500);
+                    }, { once: true });
+                }, 350);
+            }, { once: true });
+        }
+
+        function iniciarAnimacion() {
+            setTimeout(() => {
+                apagarVela();
+            }, tiempoEncendida);
+        }
+
+        function apagarVela() {
+            if (yaApagada) return;
+            yaApagada = true;
+            document.body.classList.add('apagada');
+            setTimeout(() => {
+                despuesDeApagar();
+            }, 400);
+        }
+        function despuesDeApagar() {
+            const contenedorNombre = document.querySelector('.nombre');
+            contenedorNombre.classList.add('mostrar');
+            //Despues de aparecer 3 segunbdos ejecutar el confeti
+            setTimeout(()=>{
+                if(typeof window.iniciarConfeti === 'function'){
+                    window.iniciarConfeti()
+                   if(contenedor){
+                    contenedor.classList.add('oculto');
+                    setTimeout(() => {
+                        contenedor.style.display = 'none';
+                        mostrarCarta();
+                    }, 600);
+                   }
+                }
+            },1200)
+        }
+        iniciarAnimacion();
+    </script>
+</body>
+</html>
